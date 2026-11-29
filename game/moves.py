@@ -69,3 +69,4 @@ def apply_move(board: Board, move: tuple) -> Board:
         raise ValueError(f"unknown move type: {kind!r}")
     new.turn = other(player)
     return new
+

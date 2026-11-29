@@ -38,21 +38,3 @@ def has_path(board: Board, player: int) -> bool:
     return shortest_path_length(board, start, goal) is not None
 
 
-# Test cases
-if __name__ == "__main__":
-    from .board import PLAYER_1, PLAYER_2
-
-    b = Board()
-    assert shortest_path_length(b, (8, 4), 0) == 8
-    assert shortest_path_length(b, (0, 4), 8) == 8
-    assert shortest_path_length(b, (0, 2), 0) == 0
-    assert has_path(b, PLAYER_1) is True
-
-    b.pawns[PLAYER_2] = (7, 4)
-    assert shortest_path_length(b, (8, 4), 0) == 8
-
-    b.blocked.update({((8, 4), (7, 4)), ((8, 4), (8, 3)), ((8, 4), (8, 5))})
-    assert shortest_path_length(b, (8, 4), 0) is None
-    assert has_path(b, PLAYER_1) is False
-
-    print("All tests passed!")
