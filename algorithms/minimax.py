@@ -2,51 +2,70 @@ from __future__ import annotations
 
 from game.board import Board
 from game.moves import apply_move, legal_moves
+from game.pathfinding import shortest_path_length
 from game.rules import winner
 
-from .heuristic import evaluate
-
-WIN_SCORE = 10**6
+from .heuristic import evaluate, terminal_score, W_PATH
+from .alpha_beta import position_key, TERMINAL
 
 
 def _search(board: Board, depth: int, me: int, stats: dict | None) -> int:
     """Return the minimax score of `board` from `me`'s point of view."""
     if stats is not None:
-        stats["nodes"] = stats.get("nodes", 0) + 1      
+        stats["nodes"] = stats.get("nodes", 0) + 1
 
     won = winner(board)
-    if won is not None:                                 
-        return WIN_SCORE if won == me else -WIN_SCORE
-    if depth == 0:                                     
+    if won is not None:
+        return terminal_score(board, me, won, depth)
+    if depth == 0:
         return evaluate(board, me)
 
-    if board.turn == me:                                
-        best = -WIN_SCORE - 1
+    if board.turn == me:
+        best = float("-inf")
         for move in legal_moves(board, board.turn):
-            score = _search(apply_move(board, move), depth - 1, me, stats)
-            if score > best:
-                best = score
+            best = max(best, _search(apply_move(board, move), depth - 1, me, stats))
         return best
 
-    best = WIN_SCORE + 1                                
+    best = float("inf")
     for move in legal_moves(board, board.turn):
-        score = _search(apply_move(board, move), depth - 1, me, stats)
-        if score < best:
-            best = score
+        best = min(best, _search(apply_move(board, move), depth - 1, me, stats))
     return best
 
 
-def get_best_move(board: Board, depth: int, stats: dict | None = None) -> tuple:
-    """Return the best move for the player whose turn it is (plain Minimax)."""
+def get_best_move(
+    board: Board,
+    depth: int,
+    stats: dict | None = None,
+    visited: set | None = None,
+    margin: int = 2 * W_PATH,
+) -> tuple:
+    """Plain Minimax with the same move selection as alpha_beta.get_best_move."""
     me = board.turn
     if stats is not None:
-        stats["nodes"] = stats.get("nodes", 0) + 1     
+        stats["nodes"] = stats.get("nodes", 0) + 1
 
-    best_move = None
-    best_score = -WIN_SCORE - 1
+    scored: list[tuple[float, tuple]] = []
     for move in legal_moves(board, me):
         score = _search(apply_move(board, move), depth - 1, me, stats)
-        if score > best_score:                          
-            best_score = score
-            best_move = move
-    return best_move
+        scored.append((score, move))
+    if not scored:
+        return None
+
+    best_score = max(s for s, _ in scored)
+    exact = [(s, m) for s, m in scored if s == best_score]
+    if abs(best_score) >= TERMINAL or any(m[0] == "wall" for _, m in exact):
+        candidates = exact
+    else:
+        candidates = [(s, m) for s, m in scored
+                      if m[0] == "move" and s >= best_score - margin]
+    if len(candidates) == 1:
+        return candidates[0][1]
+
+    def tie_key(item: tuple[float, tuple]) -> tuple:
+        s, m = item
+        child = apply_move(board, m)
+        dist = shortest_path_length(child, child.pawns[me], child.goal_row[me])
+        repeated = 1 if (visited is not None and position_key(child) in visited) else 0
+        return (dist, repeated, -s)
+
+    return min(candidates, key=tie_key)[1]
