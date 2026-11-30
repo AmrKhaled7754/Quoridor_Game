@@ -19,3 +19,20 @@ def evaluate(board: Board, player: int) -> int:
     score = (opp_d - my_d) * W_PATH
     score += (board.walls_left[player] - board.walls_left[opp]) * W_WALLS
     return score
+
+
+def terminal_score(board: Board, me: int, won: int, depth: int) -> int:
+    """Score a finished game for `me`.
+
+    A win found earlier scores higher (`depth` is the plies still unused).
+    A loss found later scores higher, and among losses the one that leaves
+    `me` closest to its goal scores highest, so a lost position still
+    makes progress instead of picking an arbitrary move.
+    """
+    if won == me:
+        return 10**6 + depth
+    remaining = shortest_path_length(board, board.pawns[me], board.goal_row[me])
+    return -(10**6) - depth - remaining
+
+
+
