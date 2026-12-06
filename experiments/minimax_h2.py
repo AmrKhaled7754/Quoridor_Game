@@ -1,5 +1,5 @@
 from game.board import Board
-from algorithms.minimax import get_best_move
+from experiments.minimax_baseline import get_best_move
 from algorithms.heuristic import evaluate
 
 

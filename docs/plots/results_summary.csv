@@ -1,0 +1,7 @@
+Algorithm,Nodes_D1,Time_ms_D1,Nodes_D2,Time_ms_D2,Win_Rate_Pct,Avg_Moves_To_Win
+1. Minimax (No Heuristic),125.7,20.27,15318.0,2996.54,50.0,19.0
+2. Alpha-Beta (No Heuristic),125.7,21.36,374.7,1839.37,50.0,19.0
+3. Minimax + H1 (Distance),125.7,35.23,15318.0,3610.47,100.0,17.5
+4. Minimax + H2 (Dist+Walls),125.7,36.32,15318.0,5080.43,100.0,17.5
+5. Minimax + H3 (Blocking),125.7,57.19,15318.0,8222.97,50.0,37.0
+6. Alpha-Beta + H2 (Full),125.7,30.99,14868.3,3821.06,100.0,17.5
