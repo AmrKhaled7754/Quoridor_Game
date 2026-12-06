@@ -1,0 +1,12 @@
+from game.board import Board
+from algorithms.minimax import get_best_move
+from algorithms.heuristic import evaluate_blocking
+
+
+def get_move(board: Board, depth: int, stats: dict | None = None):
+    return get_best_move(
+        board,
+        depth,
+        heuristic=evaluate_blocking,
+        stats=stats
+    )
