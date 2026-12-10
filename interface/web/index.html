@@ -100,7 +100,42 @@
       </div>
       <button class="link" id="sound">Sound on</button>
       <button class="link" id="restart">New game</button>
+      <button class="link" id="howto">How to play</button>
+      <button class="link" id="replay-open" hidden>Review game</button>
     </div>
+
+    <section class="panel tutorial" id="tutorial" hidden aria-live="polite">
+      <div class="panel-head">
+        <span class="cap">How to play</span>
+        <span class="cap" id="tut-pos">1 / 7</span>
+      </div>
+      <h3 id="tut-title"></h3>
+      <p id="tut-text"></p>
+      <div class="dots" id="tut-dots" aria-hidden="true"></div>
+      <div class="row">
+        <button class="btn" id="tut-back" type="button">Back</button>
+        <button class="btn primary" id="tut-next" type="button">Next</button>
+      </div>
+      <button class="link skip" id="tut-skip" type="button">Skip tutorial</button>
+    </section>
+
+    <section class="panel replay" id="replay" hidden aria-label="Game replay">
+      <div class="panel-head">
+        <span class="cap">Replay</span>
+        <span class="cap" id="rp-pos">0 / 0</span>
+      </div>
+      <ol class="moves" id="moves"></ol>
+      <p class="hint">Walls: h = horizontal, v = vertical</p>
+      <div class="transport">
+        <button class="btn" id="rp-first" type="button" aria-label="Go to start">|&lsaquo;</button>
+        <button class="btn" id="rp-prev" type="button" aria-label="Previous move">&lsaquo;</button>
+        <button class="btn primary" id="rp-play" type="button">Pause</button>
+        <button class="btn" id="rp-next" type="button" aria-label="Next move">&rsaquo;</button>
+        <button class="btn" id="rp-last" type="button" aria-label="Go to end">&rsaquo;|</button>
+        <button class="btn" id="rp-speed" type="button" aria-label="Playback speed">1&times;</button>
+      </div>
+      <button class="link skip" id="rp-exit" type="button">Exit review</button>
+    </section>
 
     <section class="player" id="p1">
       <div class="head">

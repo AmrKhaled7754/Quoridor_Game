@@ -679,6 +679,7 @@
   const wallLayer = el("g", {}, svg);
   const targetLayer = el("g", {}, svg);
   const previewLayer = el("g", {}, svg);
+  const demoLayer = el("g", { "pointer-events": "none" }, svg);
   const pawnLayer = el("g", {}, svg);
 
   const makeWall = (wall, cls) => {
@@ -715,6 +716,26 @@
     review: document.getElementById("review"),
     sound: document.getElementById("sound"),
     restart: document.getElementById("restart"),
+    howto: document.getElementById("howto"),
+    replayOpen: document.getElementById("replay-open"),
+    tutorial: document.getElementById("tutorial"),
+    tutPos: document.getElementById("tut-pos"),
+    tutTitle: document.getElementById("tut-title"),
+    tutText: document.getElementById("tut-text"),
+    tutDots: document.getElementById("tut-dots"),
+    tutBack: document.getElementById("tut-back"),
+    tutNext: document.getElementById("tut-next"),
+    tutSkip: document.getElementById("tut-skip"),
+    replay: document.getElementById("replay"),
+    rpPos: document.getElementById("rp-pos"),
+    moves: document.getElementById("moves"),
+    rpFirst: document.getElementById("rp-first"),
+    rpPrev: document.getElementById("rp-prev"),
+    rpPlay: document.getElementById("rp-play"),
+    rpNext: document.getElementById("rp-next"),
+    rpLast: document.getElementById("rp-last"),
+    rpSpeed: document.getElementById("rp-speed"),
+    rpExit: document.getElementById("rp-exit"),
     depth: [...document.querySelectorAll(".seg")],
     players: { 1: document.getElementById("p1"), 2: document.getElementById("p2") },
   };
@@ -726,6 +747,8 @@
   let state = null;
   let busy = false;
   let thinking = false;
+  let mode = "play";        // "play" | "tutorial" | "replay"
+  let liveState = null;     // the real game state, saved while a tutorial/replay is on screen
   let legalMoves = new Set();
   let legalWalls = new Set();
   const wallEls = new Map();
@@ -741,7 +764,7 @@
   };
 
   const key = (list) => list.join(",");
-  const canPlay = () => state && !busy && state.winner === null && state.turn === state.human;
+  const canPlay = () => state && mode === "play" && !busy && state.winner === null && state.turn === state.human;
 
   function renderPawns() {
     for (const p of [1, 2]) {
@@ -757,7 +780,7 @@
     for (const [k, node] of wallEls) {
       if (!present.has(k)) { node.remove(); wallEls.delete(k); }
     }
-    const last = state.last && state.last.kind === "wall" && state.last.player !== state.human ? key(state.last.value) : null;
+    const last = state.last && state.last.kind === "wall" && (mode === "replay" || state.last.player !== state.human) ? key(state.last.value) : null;
     for (const wall of state.walls) {
       const k = key(wall);
       let node = wallEls.get(k);
@@ -801,6 +824,7 @@
     ui.players[2].querySelector(".role").textContent = thinking ? "Thinking" : "Engine";
     ui.depth.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.level === state.level)));
     ui.sound.textContent = Sound.on ? "Sound on" : "Sound off";
+    ui.replayOpen.hidden = !(mode === "play" && state.winner !== null && state.history && state.history.length > 0);
   }
 
   function render() {
@@ -968,13 +992,329 @@
     }
   }
 
+  /* ====================================================================
+     Modes: play · tutorial · replay
+     Both tutorial and replay reuse the normal renderer by feeding it a
+     synthetic state; the real game is kept in `liveState` and restored.
+     ==================================================================== */
+
+  const FILES = "abcdefghi";
+  const cellName = ([r, c]) => FILES[c] + (SIZE - r);
+  const describeMove = (m) => (m.kind === "move"
+    ? cellName(m.value)
+    : `wall ${cellName(m.value)}${m.value[2].toLowerCase()}`);
+
+  function setMode(next) {
+    mode = next;
+    document.body.classList.toggle("mode-tutorial", next === "tutorial");
+    document.body.classList.toggle("mode-replay", next === "replay");
+    ui.tutorial.hidden = next !== "tutorial";
+    ui.replay.hidden = next !== "replay";
+    if (next !== "tutorial") demoLayer.replaceChildren();
+  }
+
+  async function resume() {
+    if (!state || state.winner !== null || state.turn === state.human) return;
+    busy = true;
+    try { await engineTurn(); } finally { busy = false; }
+  }
+
+  /* ---------------------------- tutorial ---------------------------- */
+
+  const TUTORIAL = [
+    {
+      title: "Reach the other side",
+      text: "You are pawn I, the dark one at the bottom. Get it to any square on the highlighted top row before the engine (red) reaches the bottom row.",
+      pawns: { 1: [8, 4], 2: [0, 4] },
+      goal: [1],
+      ring: [1],
+    },
+    {
+      title: "Move one step",
+      text: "On your turn you can step one square up, down, left or right. The dotted squares show where you can go \u2014 click one to move.",
+      pawns: { 1: [8, 4], 2: [0, 4] },
+      targets: [[7, 4], [8, 3], [8, 5]],
+    },
+    {
+      title: "Or build a wall",
+      text: "Instead of moving, you can drop a wall into the groove between squares. Each wall is two squares long and you start with 10. Hover over a groove to preview it, click to place it.",
+      pawns: { 1: [8, 4], 2: [0, 4] },
+      ghost: { wall: [0, 3, "H"], ok: true },
+    },
+    {
+      title: "Walls block pawns",
+      text: "Nobody can walk through a wall. Here the dark pawn can't step up, so it has to go around. Use walls to lengthen the engine's path \u2014 it will do the same to you.",
+      pawns: { 1: [5, 4], 2: [1, 4] },
+      walls: [[4, 3, "H"]],
+      targets: [[5, 3], [5, 5], [6, 4]],
+    },
+    {
+      title: "Jump your opponent",
+      text: "When the pawns are face to face you may jump straight over the other pawn. If a wall is right behind it, you may step diagonally instead.",
+      pawns: { 1: [5, 4], 2: [4, 4] },
+      targets: [[3, 4], [5, 3], [5, 5], [6, 4]],
+      ring: [2],
+    },
+    {
+      title: "No sealing off",
+      text: "A wall is never allowed to cut a pawn off completely \u2014 there must always be a path to the goal. Illegal walls show as a dashed red outline and can't be placed.",
+      pawns: { 1: [8, 4], 2: [0, 0] },
+      walls: [[0, 0, "V"]],
+      ghost: { wall: [1, 0, "H"], ok: false },
+    },
+    {
+      title: "Ready?",
+      text: "First pawn to reach the opposite edge wins. Pick a difficulty level on the panel \u2014 Beginner, Intermediate or Expert. Good luck!",
+      pawns: { 1: [8, 4], 2: [0, 4] },
+      goal: [1, 2],
+    },
+  ];
+
+  let tutStep = 0;
+  for (let i = 0; i < TUTORIAL.length; i++) ui.tutDots.appendChild(document.createElement("i"));
+
+  function renderDemo(step) {
+    demoLayer.replaceChildren();
+    for (const p of step.goal || []) {
+      const r = p === 1 ? 0 : SIZE - 1;
+      for (let c = 0; c < SIZE; c++) {
+        const { x, y } = origin(r, c);
+        el("rect", { x, y, width: CELL, height: CELL, class: `demo-goal g${p}` }, demoLayer);
+      }
+    }
+    for (const [r, c] of step.targets || []) {
+      const { x, y } = origin(r, c);
+      const mid = center(r, c);
+      const g = el("g", { class: "demo-target" }, demoLayer);
+      el("rect", { x, y, width: CELL, height: CELL, class: "tint" }, g);
+      el("circle", { cx: mid.x, cy: mid.y, r: CELL * 0.12, class: "dot" }, g);
+      el("circle", { cx: mid.x, cy: mid.y, r: CELL * 0.27, class: "halo" }, g);
+    }
+    if (step.ghost) demoLayer.appendChild(makeWall(step.ghost.wall, `preview ${step.ghost.ok ? "ok" : "bad"}`));
+    for (const p of step.ring || []) {
+      const { x, y } = center(...step.pawns[p]);
+      el("circle", { cx: x, cy: y, r: CELL * 0.46, class: "demo-ring" }, demoLayer);
+    }
+  }
+
+  function showTutorialStep(i, { instant = false } = {}) {
+    tutStep = Math.max(0, Math.min(TUTORIAL.length - 1, i));
+    const step = TUTORIAL[tutStep];
+    const last = tutStep === TUTORIAL.length - 1;
+    apply({
+      ...liveState,
+      pawns: { 1: step.pawns[1].slice(), 2: step.pawns[2].slice() },
+      walls: (step.walls || []).map((w) => w.slice()),
+      wallsLeft: { 1: 10, 2: 10 },
+      turn: liveState.human,
+      winner: null,
+      last: null,
+      legal: null,
+    }, { instant });
+    renderDemo(step);
+    ui.tutPos.textContent = `${tutStep + 1} / ${TUTORIAL.length}`;
+    ui.tutTitle.textContent = step.title;
+    ui.tutText.textContent = step.text;
+    ui.tutDots.querySelectorAll("i").forEach((dot, n) => dot.classList.toggle("on", n <= tutStep));
+    ui.tutBack.disabled = tutStep === 0;
+    ui.tutNext.textContent = last ? "Start playing" : "Next";
+    ui.tutSkip.hidden = last;
+  }
+
+  function startTutorial() {
+    if (!state || busy || mode !== "play") return;
+    liveState = state;
+    clearHover();
+    ui.verdict.hidden = true;
+    setMode("tutorial");
+    showTutorialStep(0, { instant: true });
+    ui.tutNext.focus();
+  }
+
+  function endTutorial() {
+    if (mode !== "tutorial") return;
+    setMode("play");
+    apply(liveState, { instant: true });
+    resume();
+  }
+
+  function nextTutorial() {
+    if (tutStep >= TUTORIAL.length - 1) endTutorial();
+    else showTutorialStep(tutStep + 1);
+  }
+
+  /* ----------------------------- replay ----------------------------- */
+
+  const SPEEDS = [
+    { label: "1\u00d7", ms: 850 },
+    { label: "2\u00d7", ms: 420 },
+    { label: "0.5\u00d7", ms: 1600 },
+  ];
+  let rpHistory = [];
+  let rpIndex = 0;
+  let rpTimer = null;
+  let rpSpeed = 0;
+
+  // Rebuild the board as it was after the first `n` plies.
+  function replayState(n) {
+    const init = liveState.initial;
+    const pawns = { 1: init.pawns[1].slice(), 2: init.pawns[2].slice() };
+    const left = { 1: init.wallsLeft[1], 2: init.wallsLeft[2] };
+    const walls = [];
+    for (let i = 0; i < n; i++) {
+      const m = rpHistory[i];
+      if (m.kind === "move") {
+        pawns[m.player] = m.value.slice();
+      } else {
+        walls.push(m.value.slice());
+        left[m.player] -= 1;
+      }
+    }
+    const last = n > 0 ? rpHistory[n - 1] : null;
+    const turn = last ? (last.player === 1 ? 2 : 1) : (rpHistory[0] ? rpHistory[0].player : 1);
+    const winner = n === rpHistory.length ? liveState.winner : null;
+    return { ...liveState, pawns, walls, wallsLeft: left, turn, winner, last, legal: null };
+  }
+
+  function buildMoveList() {
+    ui.moves.replaceChildren();
+    const add = (index, who, label) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.i = String(index);
+      const n = document.createElement("span");
+      n.className = "n";
+      n.textContent = index === 0 ? "\u2013" : String(index);
+      const dot = document.createElement("span");
+      dot.className = `who p${who}`;
+      const text = document.createElement("span");
+      text.textContent = label;
+      button.append(n, dot, text);
+      item.appendChild(button);
+      ui.moves.appendChild(item);
+    };
+    add(0, 0, "Start position");
+    rpHistory.forEach((m, i) => {
+      const who = m.player === liveState.human ? "You" : "Engine";
+      add(i + 1, m.player, `${who} \u00b7 ${describeMove(m)}`);
+    });
+  }
+
+  function renderReplayBar() {
+    const total = rpHistory.length;
+    ui.rpPos.textContent = `${rpIndex} / ${total}`;
+    ui.moves.querySelectorAll("button").forEach((button) => {
+      const on = Number(button.dataset.i) === rpIndex;
+      button.classList.toggle("on", on);
+      if (on) button.scrollIntoView({ block: "nearest" });
+    });
+    ui.rpPlay.textContent = rpTimer !== null ? "Pause" : rpIndex >= total ? "Replay" : "Play";
+    ui.rpFirst.disabled = rpIndex === 0;
+    ui.rpPrev.disabled = rpIndex === 0;
+    ui.rpNext.disabled = rpIndex === total;
+    ui.rpLast.disabled = rpIndex === total;
+    ui.rpSpeed.textContent = SPEEDS[rpSpeed].label;
+  }
+
+  function goReplay(i, { instant = false, sound = false } = {}) {
+    rpIndex = Math.max(0, Math.min(rpHistory.length, i));
+    apply(replayState(rpIndex), { instant });
+    if (sound && rpIndex > 0) Sound.play(rpHistory[rpIndex - 1].kind === "wall" ? "wall" : "step");
+    renderReplayBar();
+  }
+
+  function stopAutoplay() {
+    clearTimeout(rpTimer);
+    rpTimer = null;
+    if (mode === "replay") renderReplayBar();
+  }
+
+  function scheduleStep() {
+    rpTimer = setTimeout(() => {
+      if (mode !== "replay") return;
+      goReplay(rpIndex + 1, { sound: true });
+      if (rpIndex < rpHistory.length) {
+        scheduleStep();
+      } else {
+        rpTimer = null;
+        renderReplayBar();
+      }
+    }, SPEEDS[rpSpeed].ms);
+  }
+
+  function startAutoplay() {
+    clearTimeout(rpTimer);
+    if (rpIndex >= rpHistory.length) goReplay(0, { instant: true });
+    scheduleStep();
+    renderReplayBar();
+  }
+
+  function manualGo(i) {
+    stopAutoplay();
+    const single = Math.abs(i - rpIndex) === 1;
+    goReplay(i, { instant: !single, sound: single });
+  }
+
+  function enterReplay() {
+    if (!state || busy || mode !== "play") return;
+    if (!state.history || !state.history.length) { ui.verdict.hidden = true; return; }
+    liveState = state;
+    rpHistory = state.history;
+    clearHover();
+    ui.verdict.hidden = true;
+    setMode("replay");
+    buildMoveList();
+    goReplay(0, { instant: true });
+    startAutoplay();
+    ui.rpPlay.focus();
+  }
+
+  function exitReplay() {
+    if (mode !== "replay") return;
+    stopAutoplay();
+    setMode("play");
+    apply(liveState, { instant: true });
+    if (state.winner !== null) {
+      ui.verdict.hidden = false;
+      ui.again.focus();
+    }
+  }
+
+
   svg.addEventListener("pointermove", onPointerMove);
   svg.addEventListener("pointerleave", clearHover);
   svg.addEventListener("click", onBoardClick);
   document.addEventListener("pointerdown", () => Sound.prime(), { once: true });
 
   ui.again.addEventListener("click", () => { Sound.play("click"); newGame(); });
-  ui.review.addEventListener("click", () => { Sound.play("click"); ui.verdict.hidden = true; });
+  ui.review.addEventListener("click", () => { Sound.play("click"); enterReplay(); });
+  ui.replayOpen.addEventListener("click", () => { Sound.play("click"); enterReplay(); });
+  ui.howto.addEventListener("click", () => { Sound.play("click"); startTutorial(); });
+
+  ui.tutNext.addEventListener("click", () => { Sound.play("click"); nextTutorial(); });
+  ui.tutBack.addEventListener("click", () => { Sound.play("click"); showTutorialStep(tutStep - 1); });
+  ui.tutSkip.addEventListener("click", () => { Sound.play("click"); endTutorial(); });
+
+  ui.rpFirst.addEventListener("click", () => { Sound.play("click"); manualGo(0); });
+  ui.rpPrev.addEventListener("click", () => manualGo(rpIndex - 1));
+  ui.rpNext.addEventListener("click", () => manualGo(rpIndex + 1));
+  ui.rpLast.addEventListener("click", () => { Sound.play("click"); manualGo(rpHistory.length); });
+  ui.rpPlay.addEventListener("click", () => {
+    Sound.play("click");
+    if (rpTimer !== null) stopAutoplay(); else startAutoplay();
+  });
+  ui.rpSpeed.addEventListener("click", () => {
+    Sound.play("click");
+    rpSpeed = (rpSpeed + 1) % SPEEDS.length;
+    if (rpTimer !== null) { clearTimeout(rpTimer); scheduleStep(); }
+    renderReplayBar();
+  });
+  ui.rpExit.addEventListener("click", () => { Sound.play("click"); exitReplay(); });
+  ui.moves.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-i]");
+    if (button) manualGo(Number(button.dataset.i));
+  });
   ui.restart.addEventListener("click", () => { Sound.play("click"); newGame(); });
   ui.sound.addEventListener("click", () => {
     Sound.toggle();
@@ -988,16 +1328,30 @@
     renderPanel();
   }));
   document.addEventListener("keydown", (event) => {
+    if (mode === "tutorial") {
+      if (event.key === "Escape") endTutorial();
+      else if (event.key === "ArrowRight") nextTutorial();
+      else if (event.key === "ArrowLeft") showTutorialStep(tutStep - 1);
+      return;
+    }
+    if (mode === "replay") {
+      if (event.key === "Escape") exitReplay();
+      else if (event.key === "ArrowRight") manualGo(rpIndex + 1);
+      else if (event.key === "ArrowLeft") manualGo(rpIndex - 1);
+      else if (event.key === "Home") manualGo(0);
+      else if (event.key === "End") manualGo(rpHistory.length);
+      else if (event.key === " " && !event.target.closest("button")) {
+        event.preventDefault();
+        if (rpTimer !== null) stopAutoplay(); else startAutoplay();
+      }
+      return;
+    }
     if (event.key === "Escape" && !ui.verdict.hidden) ui.verdict.hidden = true;
   });
 
   (async () => {
     apply(await api("/api/state"), { instant: true });
-    if (state.winner !== null) {
-      busy = false;
-    } else if (state.turn !== state.human) {
-      busy = true;
-      try { await engineTurn(); } finally { busy = false; }
-    }
+    if (state.winner === null && state.plies === 0) startTutorial();
+    else await resume();
   })().catch(console.error);
 })();

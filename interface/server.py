@@ -36,6 +36,11 @@ class Session:
         self.board = Board()
         self.plies = 0
         self.last = None
+        self.history = []
+        self.initial = {
+            "pawns": {str(p): list(pos) for p, pos in self.board.pawns.items()},
+            "wallsLeft": {str(p): n for p, n in self.board.walls_left.items()},
+        }
         self.visited = {position_key(self.board)}
 
     def snapshot(self) -> dict:
@@ -51,6 +56,8 @@ class Session:
             "plies": self.plies,
             "level": self.level,
             "last": self.last,
+            "history": self.history,
+            "initial": self.initial,
             "legal": None,
         }
         if won is None and board.turn == HUMAN:
@@ -81,6 +88,7 @@ class Session:
 
     def _apply(self, move: tuple) -> None:
         self.last = {"player": self.board.turn, "kind": move[0], "value": list(move[1])}
+        self.history.append(self.last)
         self.board = apply_move(self.board, move)
         self.visited.add(position_key(self.board))
         self.plies += 1
