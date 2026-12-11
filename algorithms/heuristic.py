@@ -4,18 +4,8 @@ from game.board import Board, other
 from game.pathfinding import shortest_path_length
 
 W_PATH, W_WALLS = 10, 2
-
-
-
-#THE FIRST FUNCTIONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN (distance only)
-
+#THE FIRST FUNCTIONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN (distance bs)
 def evaluate_distance(board: Board, player: int) -> int:
-    """
-    Evaluate the board based only on the distance
-    between each player and their goal.
-    """
-
-    
     opp = other(player)
 
     my_d = shortest_path_length(
@@ -24,7 +14,6 @@ def evaluate_distance(board: Board, player: int) -> int:
         board.goal_row[player]
     )
 
-  
     opp_d = shortest_path_length(
         board,
         board.pawns[opp],
@@ -41,9 +30,7 @@ def evaluate_distance(board: Board, player: int) -> int:
     return score
 
 
-
-
-#THE SECOND FUNCTIONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN(distance+walls)
+#THE SECOND FUNCTIONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN(distance+remaining walls)
 
 def evaluate(board: Board, player: int) -> int:
     opp = other(player)
@@ -61,19 +48,10 @@ def evaluate(board: Board, player: int) -> int:
 
 
 def terminal_score(board: Board, me: int, won: int, depth: int) -> int:
-    """Score a finished game for `me`.
-
-    A win found earlier scores higher (`depth` is the plies still unused).
-    A loss found later scores higher, and among losses the one that leaves
-    `me` closest to its goal scores highest, so a lost position still
-    makes progress instead of picking an arbitrary move.
-    """
     if won == me:
-        return 10**6 + depth
+        return 10 ** 6 + depth
     remaining = shortest_path_length(board, board.pawns[me], board.goal_row[me])
-    return -(10**6) - depth - remaining
-
-
+    return -(10 ** 6) - depth - remaining
 
 
 #THE THIRD FUNCTIONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN(Opponent Blocking)
@@ -118,3 +96,9 @@ def evaluate_blocking(board: Board, player: int) -> int:
     score = (opp_detour - my_detour) * W_PATH
 
     return score
+
+
+# Short aliases used by the search algorithms and experiments
+H1 = evaluate_distance
+H2 = evaluate
+H3 = evaluate_blocking

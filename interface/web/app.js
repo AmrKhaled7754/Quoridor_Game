@@ -716,6 +716,9 @@
     review: document.getElementById("review"),
     sound: document.getElementById("sound"),
     restart: document.getElementById("restart"),
+    algos: [...document.querySelectorAll("button[data-algorithm]")],
+    heurs: [...document.querySelectorAll("button[data-heuristic]")],
+    statsText: document.getElementById("stats-text"),
     howto: document.getElementById("howto"),
     replayOpen: document.getElementById("replay-open"),
     tutorial: document.getElementById("tutorial"),
@@ -823,6 +826,13 @@
     }
     ui.players[2].querySelector(".role").textContent = thinking ? "Thinking" : "Engine";
     ui.depth.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.level === state.level)));
+    ui.algos.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.algorithm === state.algorithm)));
+    ui.heurs.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.heuristic === state.heuristic)));
+    if (state.stats) {
+      const st = state.stats;
+      const algo = st.algorithm === "minimax" ? "Minimax" : "Alpha-Beta";
+      ui.statsText.textContent = `${algo} + ${st.heuristic.toUpperCase()} \u00b7 depth ${st.depth} \u00b7 ${st.nodes.toLocaleString()} nodes \u00b7 ${st.prunes.toLocaleString()} prunes \u00b7 ${st.ms} ms`;
+    }
     ui.sound.textContent = Sound.on ? "Sound on" : "Sound off";
     ui.replayOpen.hidden = !(mode === "play" && state.winner !== null && state.history && state.history.length > 0);
   }
@@ -1327,6 +1337,14 @@
     state = { ...state, level: next.level };
     renderPanel();
   }));
+  const setEngine = async (algorithm, heuristic) => {
+    Sound.play("click");
+    const next = await api("/api/engine", { algorithm, heuristic });
+    state = { ...state, algorithm: next.algorithm, heuristic: next.heuristic };
+    renderPanel();
+  };
+  ui.algos.forEach((b) => b.addEventListener("click", () => setEngine(b.dataset.algorithm, state.heuristic)));
+  ui.heurs.forEach((b) => b.addEventListener("click", () => setEngine(state.algorithm, b.dataset.heuristic)));
   document.addEventListener("keydown", (event) => {
     if (mode === "tutorial") {
       if (event.key === "Escape") endTutorial();

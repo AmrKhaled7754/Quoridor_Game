@@ -98,11 +98,27 @@
         <button class="seg" data-level="intermediate" aria-pressed="false">Intermediate</button>
         <button class="seg" data-level="expert" aria-pressed="true">Expert</button>
       </div>
+      <div class="depth" role="group" aria-label="Search algorithm">
+        <span class="label">Algorithm</span>
+        <button class="seg" data-algorithm="minimax" aria-pressed="false">Minimax</button>
+        <button class="seg" data-algorithm="alphabeta" aria-pressed="true">Alpha-Beta</button>
+      </div>
+      <div class="depth" role="group" aria-label="Heuristic function">
+        <span class="label">Heuristic</span>
+        <button class="seg" data-heuristic="h1" aria-pressed="false">H1 Distance</button>
+        <button class="seg" data-heuristic="h2" aria-pressed="true">H2 Dist+Walls</button>
+        <button class="seg" data-heuristic="h3" aria-pressed="false">H3 Blocking</button>
+      </div>
       <button class="link" id="sound">Sound on</button>
       <button class="link" id="restart">New game</button>
       <button class="link" id="howto">How to play</button>
       <button class="link" id="replay-open" hidden>Review game</button>
     </div>
+
+    <section class="panel stats" id="stats" aria-live="polite">
+      <div class="panel-head"><span class="cap">Engine output</span></div>
+      <p id="stats-text">Make a move to see the engine&rsquo;s search statistics.</p>
+    </section>
 
     <section class="panel tutorial" id="tutorial" hidden aria-live="polite">
       <div class="panel-head">

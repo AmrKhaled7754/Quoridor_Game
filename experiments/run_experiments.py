@@ -14,6 +14,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from algorithms import alpha_beta as full_alpha_beta
+from algorithms.heuristic import H1, H2
 from experiments import (
     minimax_alpha_beta,
     minimax_baseline,
@@ -30,14 +31,17 @@ PLOTS_DIR = ROOT_DIR / "docs" / "plots"
 PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-# Registry of all models to compare
+# Registry of all models to compare.
+# Alpha-Beta agents use margin=0 (pure alpha-beta). The default margin=2*W_PATH is only a
+# tie-breaking aid for the game AI and widens the root window, which disables most pruning.
 AGENTS = {
     "1. Minimax (No Heuristic)": lambda b, d, s: minimax_baseline.get_best_move(b, d, heuristic=None, stats=s),
     "2. Alpha-Beta (No Heuristic)": lambda b, d, s: minimax_alpha_beta.get_best_move(b, d, stats=s),
     "3. Minimax + H1 (Distance)": lambda b, d, s: minimax_h1.get_move(b, d, stats=s),
     "4. Minimax + H2 (Dist+Walls)": lambda b, d, s: minimax_h2.get_move(b, d, stats=s),
     "5. Minimax + H3 (Blocking)": lambda b, d, s: minimax_h3.get_move(b, d, stats=s),
-    "6. Alpha-Beta + H2 (Full)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s),
+    "6. Alpha-Beta + H1 (Distance)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=H1, margin=0),
+    "7. Alpha-Beta + H2 (Dist+Walls)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=H2, margin=0),
 }
 
 
@@ -167,6 +171,7 @@ def generate_plots(results: list[dict]) -> None:
         "Minimax\n+ H1",
         "Minimax\n+ H2",
         "Minimax\n+ H3",
+        "Alpha-Beta\n+ H1",
         "Alpha-Beta\n+ H2",
     ]
     x = range(len(results))
@@ -174,7 +179,7 @@ def generate_plots(results: list[dict]) -> None:
     # Plot 1: Nodes Visited at Depth 2 (Log Scale to show pruning efficiency clearly)
     nodes_d2 = [r["Nodes_D2"] for r in results]
     plt.figure(figsize=(10, 5.5))
-    bars = plt.bar(x, nodes_d2, color=["#6c757d", "#0d6efd", "#6f42c1", "#6f42c1", "#6f42c1", "#198754"])
+    bars = plt.bar(x, nodes_d2, color=["#6c757d", "#0d6efd", "#6f42c1", "#6f42c1", "#6f42c1", "#20c997", "#198754"])
     plt.yscale("log")
     plt.xticks(x, short_labels)
     plt.ylabel("Average Nodes Visited (Log Scale)")
@@ -205,7 +210,7 @@ def generate_plots(results: list[dict]) -> None:
     # Plot 3: Solution Quality (Win Rate %)
     win_rates = [r["Win_Rate_Pct"] for r in results]
     plt.figure(figsize=(10, 5.5))
-    bars = plt.bar(x, win_rates, color=["#adb5bd", "#adb5bd", "#9775fa", "#5f3dc4", "#7950f2", "#2b8a3e"])
+    bars = plt.bar(x, win_rates, color=["#adb5bd", "#adb5bd", "#9775fa", "#5f3dc4", "#7950f2", "#38d9a9", "#2b8a3e"])
     plt.ylim(0, 115)
     plt.xticks(x, short_labels)
     plt.ylabel("Win Rate (%)")

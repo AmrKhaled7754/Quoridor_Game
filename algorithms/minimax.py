@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Callable
+
 from game.board import Board
 from game.moves import apply_move, legal_moves
 from game.pathfinding import shortest_path_length
@@ -9,7 +11,8 @@ from .heuristic import evaluate, terminal_score, W_PATH
 from .alpha_beta import position_key, TERMINAL
 
 
-def _search(board: Board, depth: int, me: int, stats: dict | None) -> int:
+def _search(board: Board, depth: int, me: int, stats: dict | None,
+            heuristic: Callable = evaluate) -> int:
     """Return the minimax score of `board` from `me`'s point of view."""
     if stats is not None:
         stats["nodes"] = stats.get("nodes", 0) + 1
@@ -18,17 +21,17 @@ def _search(board: Board, depth: int, me: int, stats: dict | None) -> int:
     if won is not None:
         return terminal_score(board, me, won, depth)
     if depth == 0:
-        return evaluate(board, me)
+        return heuristic(board, me)
 
     if board.turn == me:
         best = float("-inf")
         for move in legal_moves(board, board.turn):
-            best = max(best, _search(apply_move(board, move), depth - 1, me, stats))
+            best = max(best, _search(apply_move(board, move), depth - 1, me, stats, heuristic))
         return best
 
     best = float("inf")
     for move in legal_moves(board, board.turn):
-        best = min(best, _search(apply_move(board, move), depth - 1, me, stats))
+        best = min(best, _search(apply_move(board, move), depth - 1, me, stats, heuristic))
     return best
 
 
@@ -38,6 +41,7 @@ def get_best_move(
     stats: dict | None = None,
     visited: set | None = None,
     margin: int = 2 * W_PATH,
+    heuristic: Callable = evaluate,
 ) -> tuple:
     """Plain Minimax with the same move selection as alpha_beta.get_best_move."""
     me = board.turn
@@ -46,7 +50,7 @@ def get_best_move(
 
     scored: list[tuple[float, tuple]] = []
     for move in legal_moves(board, me):
-        score = _search(apply_move(board, move), depth - 1, me, stats)
+        score = _search(apply_move(board, move), depth - 1, me, stats, heuristic)
         scored.append((score, move))
     if not scored:
         return None

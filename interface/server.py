@@ -4,9 +4,10 @@ import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
+import time
 
 from algorithms.alpha_beta import position_key
-from algorithms.levels import LEVELS, get_ai_move
+from algorithms.levels import ALGORITHMS, HEURISTICS, LEVEL_DEPTH, LEVELS, get_ai_move
 from game.board import Board, PLAYER_1
 from game.moves import apply_move, legal_moves
 from game.rules import winner
@@ -30,6 +31,8 @@ class Session:
     def __init__(self, level: str = DEFAULT_LEVEL, depth: int | None = None) -> None:
         self.lock = Lock()
         self.level = _DEPTH_TO_LEVEL.get(depth, level) if depth is not None else level
+        self.algorithm = "alphabeta"
+        self.heuristic = "h2"
         self.reset()
 
     def reset(self) -> None:
@@ -42,6 +45,7 @@ class Session:
             "wallsLeft": {str(p): n for p, n in self.board.walls_left.items()},
         }
         self.visited = {position_key(self.board)}
+        self.stats = None
 
     def snapshot(self) -> dict:
         board = self.board
@@ -55,6 +59,9 @@ class Session:
             "human": HUMAN,
             "plies": self.plies,
             "level": self.level,
+            "algorithm": self.algorithm,
+            "heuristic": self.heuristic,
+            "stats": self.stats,
             "last": self.last,
             "history": self.history,
             "initial": self.initial,
@@ -79,12 +86,29 @@ class Session:
     def reply(self) -> None:
         if winner(self.board) is not None or self.board.turn == HUMAN:
             raise ValueError("not the engine's turn")
-        self._apply(get_ai_move(self.board, self.level, visited=self.visited))
+        raw: dict = {}
+        started = time.perf_counter()
+        move = get_ai_move(self.board, self.level, visited=self.visited,
+                           algorithm=self.algorithm, heuristic=self.heuristic, stats=raw)
+        self.stats = {
+            "nodes": raw.get("nodes", 0),
+            "prunes": raw.get("prunes", 0),
+            "ms": round((time.perf_counter() - started) * 1000, 1),
+            "depth": LEVEL_DEPTH[self.level],
+            "algorithm": self.algorithm,
+            "heuristic": self.heuristic,
+        }
+        self._apply(move)
 
     def set_level(self, level: str) -> None:
         if level not in LEVELS:
             raise ValueError("unsupported level")
         self.level = level
+
+    def set_engine(self, algorithm: str, heuristic: str) -> None:
+        if algorithm not in ALGORITHMS or heuristic not in HEURISTICS:
+            raise ValueError("unsupported algorithm or heuristic")
+        self.algorithm, self.heuristic = algorithm, heuristic
 
     def _apply(self, move: tuple) -> None:
         self.last = {"player": self.board.turn, "kind": move[0], "value": list(move[1])}
@@ -146,6 +170,8 @@ def make_handler(session: Session):
                 session.reset()
             elif path == "/api/level":
                 session.set_level(str(body["level"]))
+            elif path == "/api/engine":
+                session.set_engine(str(body["algorithm"]), str(body["heuristic"]))
             elif path != "/api/state":
                 raise KeyError("unknown endpoint")
             return session.snapshot()

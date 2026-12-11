@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from typing import Callable
+
 from game.board import Board
 from game.moves import legal_moves, apply_move
 from game.pathfinding import shortest_path_length
 from game.rules import winner
 from .heuristic import evaluate, terminal_score, W_PATH
 
-TERMINAL = 10**5  # lw score a3la mn kda --> forced win/loss
+TERMINAL = 10**5  # any score at or above this means a forced win/loss
 
 
 def position_key(board: Board) -> tuple:
@@ -19,6 +21,7 @@ def position_key(board: Board) -> tuple:
 
 def _alpha_beta(
     board: Board, depth: int, alpha: float, beta: float, me: int, stats: dict | None,
+    heuristic: Callable = evaluate,
 ) -> float:
     if stats is not None:
         stats["nodes"] = stats.get("nodes", 0) + 1
@@ -28,7 +31,7 @@ def _alpha_beta(
         return terminal_score(board, me, won, depth)
 
     if depth == 0:
-        return evaluate(board, me)
+        return heuristic(board, me)
 
     moves = legal_moves(board, board.turn)
 
@@ -36,20 +39,24 @@ def _alpha_beta(
         value = float("-inf")
         for move in moves:
             child = apply_move(board, move)
-            score = _alpha_beta(child, depth - 1, alpha, beta, me, stats)
+            score = _alpha_beta(child, depth - 1, alpha, beta, me, stats, heuristic)
             value = max(value, score)
             alpha = max(alpha, value)
             if alpha >= beta:
+                if stats is not None:
+                    stats["prunes"] = stats.get("prunes", 0) + 1
                 break
         return value
 
     value = float("inf")
     for move in moves:
         child = apply_move(board, move)
-        score = _alpha_beta(child, depth - 1, alpha, beta, me, stats)
+        score = _alpha_beta(child, depth - 1, alpha, beta, me, stats, heuristic)
         value = min(value, score)
         beta = min(beta, value)
         if alpha >= beta:
+            if stats is not None:
+                stats["prunes"] = stats.get("prunes", 0) + 1
             break
     return value
 
@@ -60,6 +67,7 @@ def get_best_move(
     stats: dict | None = None,
     visited: set | None = None,
     margin: int = 2 * W_PATH,
+    heuristic: Callable = evaluate,
 ) -> tuple:
     me = board.turn
     beta = float("inf")
@@ -72,7 +80,7 @@ def get_best_move(
     for move in legal_moves(board, me):
         child = apply_move(board, move)
         alpha = best_score - margin - 1 if best_score > -TERMINAL else best_score - 1
-        score = _alpha_beta(child, depth - 1, alpha, beta, me, stats)
+        score = _alpha_beta(child, depth - 1, alpha, beta, me, stats, heuristic)
         scored.append((score, move))
         if score > best_score:
             best_score = score
