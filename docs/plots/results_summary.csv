@@ -1,7 +1,9 @@
 Algorithm,Nodes_D1,Time_ms_D1,Nodes_D2,Time_ms_D2,Win_Rate_Pct,Avg_Moves_To_Win
-1. Minimax (No Heuristic),125.7,11.17,15318.0,1410.44,50.0,19.0
-2. Alpha-Beta (No Heuristic),125.7,13.21,374.7,1356.17,50.0,19.0
-3. Minimax + H1 (Distance),125.7,23.13,15318.0,2831.37,100.0,17.5
-4. Minimax + H2 (Dist+Walls),125.7,24.3,15318.0,3028.79,100.0,17.5
-5. Minimax + H3 (Blocking),125.7,39.16,15318.0,4139.46,50.0,37.0
-6. Alpha-Beta + H2 (Full),125.7,24.74,14868.3,2764.76,100.0,17.5
+1. Minimax (No Heuristic),125.7,12.02,15318.0,1528.85,50.0,17.0
+2. Alpha-Beta (No Heuristic),125.7,11.94,374.7,1304.22,50.0,17.0
+3. Minimax + H1 (Distance),125.7,21.64,15318.0,2673.86,100.0,19.8
+4. Minimax + H2 (Dist+Walls),125.7,24.65,15318.0,2862.17,100.0,19.8
+5. Minimax + H3 (Blocking),125.7,30.96,15318.0,4097.37,100.0,21.2
+6. Alpha-Beta + H1 (Distance),125.7,24.75,14080.0,2786.65,100.0,19.8
+7. Alpha-Beta + H2 (Dist+Walls),125.7,28.85,1053.3,1648.24,100.0,19.8
+8. Alpha-Beta + H3 (Blocking),125.7,45.27,901.0,1591.04,100.0,21.2

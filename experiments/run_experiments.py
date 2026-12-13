@@ -14,13 +14,11 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from algorithms import alpha_beta as full_alpha_beta
-from algorithms.heuristic import DEFAULT_MARGIN, H1, H2
+from algorithms import minimax as full_minimax
+from algorithms.heuristic import DEFAULT_MARGIN, evaluate_distance, evaluate, evaluate_blocking
 from experiments import (
     minimax_alpha_beta,
     minimax_baseline,
-    minimax_h1,
-    minimax_h2,
-    minimax_h3,
 )
 from game.board import PLAYER_1, PLAYER_2, Board
 from game.moves import apply_move, pawn_moves
@@ -31,19 +29,19 @@ PLOTS_DIR = ROOT_DIR / "docs" / "plots"
 PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-# Registry of all models to compare.
-# Full Alpha-Beta agents use DEFAULT_MARGIN, the same root margin the game AI plays with,
-# so the benchmark measures the algorithm that is actually shipped.
+# Registry of all 8 models to compare (Symmetric: 2 baselines + 3 Minimax + 3 Alpha-Beta).
+# Both Minimax and Alpha-Beta agents use DEFAULT_MARGIN so the comparison is completely fair.
 AGENTS = {
     "1. Minimax (No Heuristic)": lambda b, d, s: minimax_baseline.get_best_move(b, d, heuristic=None, stats=s),
     # NOTE: with no heuristic every leaf is 0, so almost everything is pruned. This row is
-    # a best-case pruning bound, not a fair efficiency comparison; compare rows 4 and 7.
+    # a best-case pruning bound, not a fair efficiency comparison; compare rows 3-5 with 6-8.
     "2. Alpha-Beta (No Heuristic)": lambda b, d, s: minimax_alpha_beta.get_best_move(b, d, stats=s),
-    "3. Minimax + H1 (Distance)": lambda b, d, s: minimax_h1.get_move(b, d, stats=s),
-    "4. Minimax + H2 (Dist+Walls)": lambda b, d, s: minimax_h2.get_move(b, d, stats=s),
-    "5. Minimax + H3 (Blocking)": lambda b, d, s: minimax_h3.get_move(b, d, stats=s),
-    "6. Alpha-Beta + H1 (Distance)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=H1, margin=DEFAULT_MARGIN),
-    "7. Alpha-Beta + H2 (Dist+Walls)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=H2, margin=DEFAULT_MARGIN),
+    "3. Minimax + H1 (Distance)": lambda b, d, s: full_minimax.get_best_move(b, d, stats=s, heuristic=evaluate_distance, margin=DEFAULT_MARGIN),
+    "4. Minimax + H2 (Dist+Walls)": lambda b, d, s: full_minimax.get_best_move(b, d, stats=s, heuristic=evaluate, margin=DEFAULT_MARGIN),
+    "5. Minimax + H3 (Blocking)": lambda b, d, s: full_minimax.get_best_move(b, d, stats=s, heuristic=evaluate_blocking, margin=DEFAULT_MARGIN),
+    "6. Alpha-Beta + H1 (Distance)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=evaluate_distance, margin=DEFAULT_MARGIN),
+    "7. Alpha-Beta + H2 (Dist+Walls)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=evaluate, margin=DEFAULT_MARGIN),
+    "8. Alpha-Beta + H3 (Blocking)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=evaluate_blocking, margin=DEFAULT_MARGIN),
 }
 
 
@@ -114,7 +112,7 @@ def run_all_experiments() -> list[dict]:
     boards = build_benchmark_boards()
     results: list[dict] = []
 
-    print("Running benchmarks (this may take ~30-60 seconds for depth=2)...\n")
+    print("Running benchmarks (This may take 3743854 minutes)...\n")
 
     for name, agent_fn in AGENTS.items():
         # 1. Measure Speed & Nodes at Depth 1 and Depth 2
@@ -183,20 +181,32 @@ def generate_plots(results: list[dict]) -> None:
         "Minimax\n+ H3",
         "Alpha-Beta\n+ H1",
         "Alpha-Beta\n+ H2",
+        "Alpha-Beta\n+ H3",
+    ]
+    custom_colors = [
+        "#c9ada7",  # 1. Minimax only
+        "#a3b18a",  # 2. Alpha-Beta only
+        "#9a8c98",  # 3. Minimax + H1
+        "#4a4e69",  # 4. Minimax + H2
+        "#22223b",  # 5. Minimax + H3
+        "#588157",  # 6. Alpha-Beta + H1
+        "#3a5a40",  # 7. Alpha-Beta + H2
+        "#344e41",  # 8. Alpha-Beta + H3
     ]
     x = range(len(results))
 
-    # Plot 1: Nodes Visited at Depth 2 (Log Scale to show pruning efficiency clearly)
+    # Plot 1: Nodes Visited at Depth 2 (Log Scale + ylim headroom)
     nodes_d2 = [r["Nodes_D2"] for r in results]
-    plt.figure(figsize=(10, 5.5))
-    bars = plt.bar(x, nodes_d2, color=["#6c757d", "#0d6efd", "#6f42c1", "#6f42c1", "#6f42c1", "#20c997", "#198754"])
+    plt.figure(figsize=(11, 6.5))
+    bars = plt.bar(x, nodes_d2, color=custom_colors)
     plt.yscale("log")
+    plt.ylim(top=max(nodes_d2) * 2.5)
     plt.xticks(x, short_labels)
     plt.ylabel("Average Nodes Visited (Log Scale)")
     plt.title("Search Efficiency: Nodes Visited per Move (Depth = 2)")
     plt.grid(axis="y", linestyle="--", alpha=0.5)
     for bar, val in zip(bars, nodes_d2):
-        plt.text(bar.get_x() + bar.get_width() / 2, val * 1.15, f"{int(val)}", ha="center", va="bottom", fontsize=9)
+        plt.text(bar.get_x() + bar.get_width() / 2, val * 1.15, f"{int(val)}", ha="center", va="bottom", fontsize=9, fontweight="bold")
     plt.tight_layout()
     plt.savefig(PLOTS_DIR / "1_nodes_visited_d2.png", dpi=300)
     plt.close()
@@ -205,9 +215,10 @@ def generate_plots(results: list[dict]) -> None:
     time_d1 = [r["Time_ms_D1"] for r in results]
     time_d2 = [r["Time_ms_D2"] for r in results]
     width = 0.36
-    plt.figure(figsize=(10, 5.5))
-    plt.bar([i - width / 2 for i in x], time_d1, width=width, label="Depth = 1", color="#74c0fc")
-    plt.bar([i + width / 2 for i in x], time_d2, width=width, label="Depth = 2", color="#1864ab")
+    plt.figure(figsize=(11, 6.2))
+    plt.bar([i - width / 2 for i in x], time_d1, width=width, label="Depth = 1", color="#9a8c98")
+    plt.bar([i + width / 2 for i in x], time_d2, width=width, label="Depth = 2", color="#3a5a40")
+    plt.ylim(0, max(time_d2) * 1.18)
     plt.xticks(x, short_labels)
     plt.ylabel("Average Decision Time (ms)")
     plt.title("Search Speed: Average Execution Time per Move (Depth 1 vs Depth 2)")
@@ -219,9 +230,9 @@ def generate_plots(results: list[dict]) -> None:
 
     # Plot 3: Solution Quality (Win Rate %)
     win_rates = [r["Win_Rate_Pct"] for r in results]
-    plt.figure(figsize=(10, 5.5))
-    bars = plt.bar(x, win_rates, color=["#adb5bd", "#adb5bd", "#9775fa", "#5f3dc4", "#7950f2", "#38d9a9", "#2b8a3e"])
-    plt.ylim(0, 115)
+    plt.figure(figsize=(11, 6.2))
+    bars = plt.bar(x, win_rates, color=custom_colors)
+    plt.ylim(0, 118)
     plt.xticks(x, short_labels)
     plt.ylabel("Win Rate (%)")
     plt.title("Solution Quality: Win Rate Against Shortest-Path Baseline (Depth = 2)")
@@ -231,7 +242,7 @@ def generate_plots(results: list[dict]) -> None:
     plt.tight_layout()
     plt.savefig(PLOTS_DIR / "3_win_rate_quality.png", dpi=300)
     plt.close()
-
+    
 
 if __name__ == "__main__":
     data = run_all_experiments()
