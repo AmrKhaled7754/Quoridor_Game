@@ -14,7 +14,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from algorithms import alpha_beta as full_alpha_beta
-from algorithms.heuristic import H1, H2
+from algorithms.heuristic import DEFAULT_MARGIN, H1, H2
 from experiments import (
     minimax_alpha_beta,
     minimax_baseline,
@@ -32,16 +32,18 @@ PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # Registry of all models to compare.
-# Alpha-Beta agents use margin=0 (pure alpha-beta). The default margin=2*W_PATH is only a
-# tie-breaking aid for the game AI and widens the root window, which disables most pruning.
+# Full Alpha-Beta agents use DEFAULT_MARGIN, the same root margin the game AI plays with,
+# so the benchmark measures the algorithm that is actually shipped.
 AGENTS = {
     "1. Minimax (No Heuristic)": lambda b, d, s: minimax_baseline.get_best_move(b, d, heuristic=None, stats=s),
+    # NOTE: with no heuristic every leaf is 0, so almost everything is pruned. This row is
+    # a best-case pruning bound, not a fair efficiency comparison; compare rows 4 and 7.
     "2. Alpha-Beta (No Heuristic)": lambda b, d, s: minimax_alpha_beta.get_best_move(b, d, stats=s),
     "3. Minimax + H1 (Distance)": lambda b, d, s: minimax_h1.get_move(b, d, stats=s),
     "4. Minimax + H2 (Dist+Walls)": lambda b, d, s: minimax_h2.get_move(b, d, stats=s),
     "5. Minimax + H3 (Blocking)": lambda b, d, s: minimax_h3.get_move(b, d, stats=s),
-    "6. Alpha-Beta + H1 (Distance)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=H1, margin=0),
-    "7. Alpha-Beta + H2 (Dist+Walls)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=H2, margin=0),
+    "6. Alpha-Beta + H1 (Distance)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=H1, margin=DEFAULT_MARGIN),
+    "7. Alpha-Beta + H2 (Dist+Walls)": lambda b, d, s: full_alpha_beta.get_best_move(b, d, stats=s, heuristic=H2, margin=DEFAULT_MARGIN),
 }
 
 
@@ -84,10 +86,18 @@ def greedy_shortest_path_bot(board: Board) -> tuple:
     return best_move
 
 
-def play_match(agent_fn, depth: int, agent_side: int, max_turns: int = 80) -> tuple[int | None, int]:
-    """Play a single match between `agent_fn` and `greedy_shortest_path_bot`."""
+def play_match(agent_fn, depth: int, agent_side: int, max_turns: int = 80,
+               opening_plies: int = 4) -> tuple[int | None, int]:
+    """Play a single match between `agent_fn` and `greedy_shortest_path_bot`.
+
+    Both agents are deterministic, so the first `opening_plies` plies are random pawn
+    moves (seeded by the caller); otherwise every game per side would be identical.
+    """
     board = Board()
     turns = 0
+    for _ in range(opening_plies):
+        board = apply_move(board, ("move", random.choice(pawn_moves(board, board.turn))))
+        turns += 1
     while winner(board) is None and turns < max_turns:
         if board.turn == agent_side:
             move = agent_fn(board, depth, None)

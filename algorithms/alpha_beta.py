@@ -6,7 +6,7 @@ from game.board import Board
 from game.moves import legal_moves, apply_move
 from game.pathfinding import shortest_path_length
 from game.rules import winner
-from .heuristic import evaluate, terminal_score, W_PATH
+from .heuristic import evaluate, terminal_score, DEFAULT_MARGIN
 
 TERMINAL = 10**5  # any score at or above this means a forced win/loss
 
@@ -16,6 +16,7 @@ def position_key(board: Board) -> tuple:
         tuple(sorted(board.pawns.items())),
         frozenset(board.walls),
         board.turn,
+        tuple(sorted(board.walls_left.items())),
     )
 
 
@@ -66,7 +67,7 @@ def get_best_move(
     depth: int,
     stats: dict | None = None,
     visited: set | None = None,
-    margin: int = 2 * W_PATH,
+    margin: int = DEFAULT_MARGIN,
     heuristic: Callable = evaluate,
 ) -> tuple:
     me = board.turn
@@ -103,6 +104,6 @@ def get_best_move(
         child = apply_move(board, m)
         dist = shortest_path_length(child, child.pawns[me], child.goal_row[me])
         repeated = 1 if (visited is not None and position_key(child) in visited) else 0
-        return (dist, repeated, -s)
+        return (repeated, -s, dist)
 
     return min(candidates, key=tie_key)[1]

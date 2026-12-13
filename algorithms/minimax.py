@@ -7,7 +7,7 @@ from game.moves import apply_move, legal_moves
 from game.pathfinding import shortest_path_length
 from game.rules import winner
 
-from .heuristic import evaluate, terminal_score, W_PATH
+from .heuristic import evaluate, terminal_score, DEFAULT_MARGIN
 from .alpha_beta import position_key, TERMINAL
 
 
@@ -40,7 +40,7 @@ def get_best_move(
     depth: int,
     stats: dict | None = None,
     visited: set | None = None,
-    margin: int = 2 * W_PATH,
+    margin: int = DEFAULT_MARGIN,
     heuristic: Callable = evaluate,
 ) -> tuple:
     """Plain Minimax with the same move selection as alpha_beta.get_best_move."""
@@ -70,6 +70,6 @@ def get_best_move(
         child = apply_move(board, m)
         dist = shortest_path_length(child, child.pawns[me], child.goal_row[me])
         repeated = 1 if (visited is not None and position_key(child) in visited) else 0
-        return (dist, repeated, -s)
+        return (repeated, -s, dist)
 
     return min(candidates, key=tie_key)[1]
