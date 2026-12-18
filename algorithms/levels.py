@@ -10,7 +10,7 @@ from game.moves import legal_moves, pawn_moves
 LEVELS = ("beginner", "intermediate", "expert")
 ALGORITHMS = {"alphabeta": alpha_beta, "minimax": minimax}
 HEURISTICS = {"h1": H1, "h2": H2, "h3": H3}
-LEVEL_DEPTH = {"beginner": 1, "intermediate": 1, "expert": 2}
+LEVEL_DEPTH = {"beginner": 1, "intermediate": 2, "expert": 2}
 
 
 def _search(board, depth, visited, algorithm, heuristic, stats):
@@ -28,7 +28,7 @@ def _beginner_move(board: Board, visited: set | None, search) -> tuple:
 
 def _intermediate_move(board: Board, visited: set | None, search) -> tuple:
     # Depth 1 with walls, with a small chance of a random move
-    if random.random() < 0.08:
+    if random.random() < 0.12:
         return random.choice(legal_moves(board, board.turn))
     return search(LEVEL_DEPTH["intermediate"])
 

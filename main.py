@@ -10,7 +10,7 @@ def main() -> None:
     server = make_server(Session())
     url = f"http://127.0.0.1:{server.server_port}/"
     print(f"Quoridor is running at {url}  (Ctrl+C to stop)")
-    threading.Timer(0.5, webbrowser.open, args=(url,)).start()
+    # threading.Timer(0.5, webbrowser.open, args=(url,)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

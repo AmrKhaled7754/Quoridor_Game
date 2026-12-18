@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from game.board import Board, other
 from game.pathfinding import shortest_path_length
-
+# ha7ot el score based on it
 W_PATH, W_WALLS, W_BLOCK = 10, 2, 3
-# Root move-selection window shared by minimax, alpha-beta, the game and the experiments
 DEFAULT_MARGIN = W_PATH
 #THE FIRST FUNCTIONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN (distance bs)
 def evaluate_distance(board: Board, player: int) -> int:
@@ -48,22 +47,9 @@ def evaluate(board: Board, player: int) -> int:
     score += (board.walls_left[player] - board.walls_left[opp]) * W_WALLS
     return score
 
-
-def terminal_score(board: Board, me: int, won: int, depth: int) -> int:
-    if won == me:
-        return 10 ** 6 + depth
-    remaining = shortest_path_length(board, board.pawns[me], board.goal_row[me])
-    return -(10 ** 6) - depth - remaining
-
-
 #THE THIRD FUNCTIONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN(Opponent Blocking)
 
 def evaluate_blocking(board: Board, player: int) -> int:
-    """Distance + walls (like H2) plus an extra bonus for the detour walls impose.
-
-    The old version only compared detours, so it had no progress signal (the score
-    was always 0 on a wall-free board) and walls cost nothing.
-    """
     opp = other(player)
 
     wall_free_board = board.copy()
@@ -93,6 +79,14 @@ def evaluate_blocking(board: Board, player: int) -> int:
     score += (opp_detour - my_detour) * W_BLOCK
     score += (board.walls_left[player] - board.walls_left[opp]) * W_WALLS
     return score
+
+
+
+def terminal_score(board: Board, me: int, won: int, depth: int) -> int:
+    if won == me:
+        return 10 ** 6 + depth
+    remaining = shortest_path_length(board, board.pawns[me], board.goal_row[me])
+    return -(10 ** 6) - depth - remaining
 
 
 # Short aliases used by the search algorithms and experiments

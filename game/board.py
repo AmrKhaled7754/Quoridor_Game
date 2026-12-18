@@ -3,8 +3,14 @@ from __future__ import annotations
 SIZE = 9
 WALLS_PER_PLAYER = 10
 PLAYER_1, PLAYER_2 = 1, 2
-START_POS = {PLAYER_1: (SIZE - 1, SIZE // 2), PLAYER_2: (0, SIZE // 2)}
-GOAL_ROW = {PLAYER_1: 0, PLAYER_2: SIZE - 1}
+START_POS = {
+    PLAYER_1: (8, 4),
+    PLAYER_2: (0, 4)
+}
+GOAL_ROW = {
+    PLAYER_1: 0,
+    PLAYER_2: 8
+}
 Position = tuple[int, int]
 Wall = tuple[int, int, str]
 Edge = tuple[Position, Position]
@@ -14,7 +20,7 @@ Edge = tuple[Position, Position]
 def other(player: int) -> int:
     return PLAYER_2 if player == PLAYER_1 else PLAYER_1
 
-
+# Storing
 class Board:
     def __init__(self) -> None:
         self.pawns: dict[int, Position] = dict(START_POS)

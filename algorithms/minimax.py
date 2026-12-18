@@ -13,7 +13,6 @@ from .alpha_beta import position_key, TERMINAL
 
 def _search(board: Board, depth: int, me: int, stats: dict | None,
             heuristic: Callable = evaluate) -> int:
-    """Return the minimax score of `board` from `me`'s point of view."""
     if stats is not None:
         stats["nodes"] = stats.get("nodes", 0) + 1
 
@@ -43,7 +42,6 @@ def get_best_move(
     margin: int = DEFAULT_MARGIN,
     heuristic: Callable = evaluate,
 ) -> tuple:
-    """Plain Minimax with the same move selection as alpha_beta.get_best_move."""
     me = board.turn
     if stats is not None:
         stats["nodes"] = stats.get("nodes", 0) + 1
