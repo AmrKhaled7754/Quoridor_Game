@@ -27,8 +27,8 @@ def _beginner_move(board: Board, visited: set | None, search) -> tuple:
 
 
 def _intermediate_move(board: Board, visited: set | None, search) -> tuple:
-    # Depth 1 with walls, with a small chance of a random move
-    if random.random() < 0.12:
+    # Depth 2 with walls, with a avg chance of a random move
+    if random.random() < 0.2:
         return random.choice(legal_moves(board, board.turn))
     return search(LEVEL_DEPTH["intermediate"])
 
